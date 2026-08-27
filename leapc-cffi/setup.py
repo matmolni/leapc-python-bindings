@@ -33,11 +33,42 @@ _OS_DEFAULT_LIB_INSTALL_LOCATION = {
     "Darwin": _OS_DEFAULT_HEADER_INSTALL_LOCATION[get_system()],
 }
 
+# macOS ships a versioned dylib whose soname tracks the tracking-software major
+# version: Gemini v5 installs libLeapC.5.dylib, Hyperion v6 installs libLeapC.6.dylib.
+# Probe the SDK we are actually building against rather than assuming one of them.
+_DARWIN_SHARED_OBJECT_CANDIDATES = ("libLeapC.6.dylib", "libLeapC.5.dylib")
+
+
+def _darwin_shared_object():
+    if get_system() != "Darwin":
+        return _DARWIN_SHARED_OBJECT_CANDIDATES[0]
+
+    search_dirs = []
+
+    lib_override = os.getenv("LEAPC_LIB_OVERRIDE")
+    if lib_override is not None:
+        # An explicit path names the dylib outright; trust it.
+        return os.path.basename(lib_override)
+
+    install_location = os.getenv("LEAPSDK_INSTALL_LOCATION")
+    if install_location is not None:
+        search_dirs.append(os.path.join(install_location, "lib"))
+    search_dirs.append(os.path.join(_OS_DEFAULT_HEADER_INSTALL_LOCATION["Darwin"], "lib"))
+
+    for soname in _DARWIN_SHARED_OBJECT_CANDIDATES:
+        for directory in search_dirs:
+            if os.path.exists(os.path.join(directory, soname)):
+                return soname
+
+    # Nothing found; name the newest so the error message points somewhere sensible.
+    return _DARWIN_SHARED_OBJECT_CANDIDATES[0]
+
+
 _OS_SHARED_OBJECT = {
     "Windows": "LeapC.dll",
     "Linux": "libLeapC.so",
     "Linux-ARM": "libLeapC.so",
-    "Darwin": "libLeapC.5.dylib",
+    "Darwin": _darwin_shared_object(),
 }
 
 

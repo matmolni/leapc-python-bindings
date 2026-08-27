@@ -92,7 +92,22 @@ extra_link_args = {
     "Darwin": ["-Wl,-rpath,@loader_path"],
 }
 
-os_libraries = {"Windows": ["LeapC"], "Linux": ["LeapC"], "Darwin": ["LeapC.5"]}
+def _darwin_library():
+    """Match the linker name to whichever versioned dylib setup.py symlinked here.
+
+    Gemini v5 provides libLeapC.5.dylib, Hyperion v6 provides libLeapC.6.dylib.
+    """
+    for soname, library in (("libLeapC.6.dylib", "LeapC.6"), ("libLeapC.5.dylib", "LeapC.5")):
+        if os.path.exists(os.path.join(_RESOURCE_DIRECTORY, soname)):
+            return library
+    return "LeapC.6"
+
+
+os_libraries = {
+    "Windows": ["LeapC"],
+    "Linux": ["LeapC"],
+    "Darwin": [_darwin_library()] if platform.system() == "Darwin" else ["LeapC.6"],
+}
 
 ffibuilder.set_source(
     "_leapc_cffi",
